@@ -85,6 +85,10 @@ jobs:
           curl -f http://localhost:8080/api/tasks
           docker stop task-api-test
           docker rm task-api-test
+          
+      - name: Push Docker image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker push ${{ secrets.DOCKERHUB_USERNAME }}/task-api:latest
 
       - name: Upload Gitleaks report
         if: always()
