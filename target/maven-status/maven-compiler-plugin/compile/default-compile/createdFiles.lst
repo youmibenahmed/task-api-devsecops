@@ -1,0 +1,4 @@
+com\example\taskapi\TaskApiApplication.class
+com\example\taskapi\TaskRequest.class
+com\example\taskapi\TaskController.class
+com\example\taskapi\Task.class
