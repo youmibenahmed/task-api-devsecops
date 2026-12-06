@@ -35,11 +35,11 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build Docker image
-        run: docker build -t $DOCKER_IMAGE_NAME .
+        run: docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/task-api:latest .
 
       - name: Test Docker image
         run: |
-          docker run -d --name task-api-test -p 8080:8080 $DOCKER_IMAGE_NAME
+          docker run -d --name task-api-test -p 8080:8080 ${{ secrets.DOCKERHUB_USERNAME }}/task-api:latest
           sleep 15
           curl -f http://localhost:8080/api/tasks
           docker stop task-api-test
