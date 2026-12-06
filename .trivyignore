@@ -1,0 +1,5 @@
+# Spring Framework 6.x : correctif disponible uniquement en 7.x (Spring Boot 4)
+# L'API est REST/JSON : elle n'utilise ni XsltView ni les vues avec SSE.
+# À réévaluer lors de la migration vers Spring Boot 4.
+CVE-2026-47884
+CVE-2026-47890
