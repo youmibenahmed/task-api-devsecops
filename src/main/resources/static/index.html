@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes tâches</title>
+<style>
+  :root {
+    --bg: #f3f5f1; --surface: #ffffff; --ink: #1c2a24; --muted: #66756d;
+    --line: #d9dfd9; --accent: #1f6f5a; --accent-ink: #ffffff; --danger: #b3382c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141b18; --surface: #1c2622; --ink: #e8efe9; --muted: #93a39a;
+      --line: #2e3b35; --accent: #4fb89a; --accent-ink: #0f1815; --danger: #e5776b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI", system-ui, sans-serif; line-height: 1.5;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 { font-size: 2.2rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  form { display: flex; gap: 8px; margin-bottom: 20px; }
+  input[type=text] {
+    flex: 1; padding: 12px 14px; font: inherit; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); padding: 8px 12px;
+  }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); padding: 12px 18px; font-weight: 600; }
+  button.del { color: var(--danger); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  li:last-child { border-bottom: 0; }
+  li input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+  li span { flex: 1; word-break: break-word; }
+  li.done span { text-decoration: line-through; color: var(--muted); }
+  .empty { padding: 24px 14px; color: var(--muted); text-align: center; }
+  #msg { min-height: 1.4em; color: var(--danger); margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mes tâches</h1>
+  <p class="sub" id="count">Chargement…</p>
+
+  <form id="form">
+    <input type="text" id="title" placeholder="Nouvelle tâche" aria-label="Titre de la tâche" autocomplete="off">
+    <button class="primary" type="submit">Ajouter</button>
+  </form>
+
+  <ul id="list"></ul>
+  <div id="msg" role="alert"></div>
+</main>
+
+<script>
+const API = "/api/tasks";
+const list = document.getElementById("list");
+const msg = document.getElementById("msg");
+const count = document.getElementById("count");
+
+function showError(text) { msg.textContent = text || ""; }
+
+async function call(url, options) {
+  const res = await fetch(url, options);
+  if (!res.ok) {
+    let detail = "";
+    try { detail = (await res.json()).message || ""; } catch (e) {}
+    throw new Error(detail || "Erreur " + res.status);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+async function load() {
+  try {
+    const tasks = await call(API);
+    tasks.sort((a, b) => a.id - b.id);
+    render(tasks);
+    showError("");
+  } catch (e) { showError("Impossible de charger les tâches : " + e.message); }
+}
+
+function render(tasks) {
+  const left = tasks.filter(t => !t.done).length;
+  count.textContent = tasks.length === 0 ? "Aucune tâche pour le moment."
+    : left + " à faire sur " + tasks.length;
+  list.innerHTML = "";
+  if (tasks.length === 0) {
+    list.innerHTML = '<li class="empty">Ajoute ta première tâche ci-dessus.</li>';
+    return;
+  }
+  for (const t of tasks) {
+    const li = document.createElement("li");
+    if (t.done) li.className = "done";
+
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = t.done;
+    cb.setAttribute("aria-label", "Terminée : " + t.title);
+    cb.onchange = () => update(t, { title: t.title, done: cb.checked });
+
+    const label = document.createElement("span");
+    label.textContent = t.title;
+
+    const edit = document.createElement("button");
+    edit.textContent = "Modifier";
+    edit.onclick = () => {
+      const title = prompt("Nouveau titre", t.title);
+      if (title !== null) update(t, { title, done: t.done });
+    };
+
+    const del = document.createElement("button");
+    del.textContent = "Supprimer"; del.className = "del";
+    del.onclick = async () => {
+      try { await call(API + "/" + t.id, { method: "DELETE" }); load(); }
+      catch (e) { showError(e.message); }
+    };
+
+    li.append(cb, label, edit, del);
+    list.append(li);
+  }
+}
+
+async function update(t, body) {
+  try {
+    await call(API + "/" + t.id, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+    load();
+  } catch (e) { showError(e.message); load(); }
+}
+
+document.getElementById("form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const input = document.getElementById("title");
+  const title = input.value.trim();
+  if (!title) { showError("Le titre est obligatoire."); return; }
+  try {
+    await call(API, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, done: false })
+    });
+    input.value = ""; showError(""); load();
+  } catch (e) { showError(e.message); }
+};
+
+load();
+</script>
+</body>
+</html>
